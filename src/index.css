@@ -1,0 +1,168 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f3eee6;
+  --desk: #e4dccf;
+  --ink: #1b1714;
+  --muted: #5c534a;
+  --line: #ddd4c6;
+  --stamp: #b8431f;
+  --stamp-ink: #fff8f3;
+  --good: #1f6a45;
+  --good-ink: #143d28;
+  --good-soft: #e3f0e7;
+  --danger: #8c2f2f;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --paper: #141210;
+  --desk: #0c0b0a;
+  --ink: #f3eee6;
+  --muted: #c4bbb0;
+  --line: #2e2925;
+  --stamp: #e3925c;
+  --stamp-ink: #1b1714;
+  --good: #8fcbab;
+  --good-ink: #d7f3e4;
+  --good-soft: #1a2c23;
+  --danger: #f0a8a0;
+  color-scheme: dark;
+}
+
+@media (max-width: 520px) {
+  :root,
+  [data-theme="dark"] {
+    --desk: var(--paper);
+  }
+}
+
+@theme inline {
+  --font-sans: "Public Sans", "Segoe UI", sans-serif;
+  --font-serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --color-paper: var(--paper);
+  --color-desk: var(--desk);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-stamp: var(--stamp);
+  --color-stamp-ink: var(--stamp-ink);
+  --color-good: var(--good);
+  --color-good-ink: var(--good-ink);
+  --color-good-soft: var(--good-soft);
+  --color-danger: var(--danger);
+}
+
+html {
+  background: var(--desk);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.45;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  min-height: 100dvh;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--stamp);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--stamp);
+  color: var(--stamp-ink);
+}
+
+.num {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.kicker {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ledger-line {
+  border-top: 1px solid var(--line);
+}
+
+@keyframes stamp-in {
+  from {
+    transform: scale(0.86);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.tick[data-on="true"] .tick-box {
+  animation: stamp-in 160ms ease-out;
+}
+
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.check-draw {
+  stroke-dasharray: 28;
+  animation: check-draw 420ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tick[data-on="true"] .tick-box,
+  .check-draw {
+    animation: none;
+  }
+}
+
+.skeleton {
+  background: color-mix(in srgb, var(--ink) 8%, var(--paper));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
