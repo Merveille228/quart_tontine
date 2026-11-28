@@ -1,0 +1,7 @@
+[functions.send-reminders]
+entrypoint = "./functions/send-reminders/index.js"
+verify_jwt = false
+
+[functions.notify-event]
+entrypoint = "./functions/notify-event/index.js"
+verify_jwt = true
