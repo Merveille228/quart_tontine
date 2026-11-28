@@ -17,3 +17,12 @@ export function writePushPreference(slug, memberId, endpoint) {
 export function clearPushPreference(slug, memberId) {
     localStorage.removeItem(keyFor(slug, memberId));
 }
+
+export async function unsubscribeLocalPush(endpoints) {
+    if (endpoints.length === 0 || !('serviceWorker' in navigator)) return;
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = await registration?.pushManager.getSubscription();
+    if (!subscription || !endpoints.includes(subscription.endpoint)) return;
+    const unsubscribed = await subscription.unsubscribe();
+    if (!unsubscribed) throw new Error('Le navigateur n’a pas désactivé la souscription aux notifications.');
+}

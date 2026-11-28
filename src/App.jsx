@@ -28,6 +28,7 @@ export function App() {
         <BrowserRouter>
           <Routes>
             {import.meta.env.DEV ? <Route path="/ui" element={<UIShowcase/>}/> : null}
+            {import.meta.env.DEV ? <Route path="/__responsive/nouvelle" element={<NewTontinePage/>}/> : null}
             <Route path="/" element={<HomePage />}/>
             <Route path="/connexion" element={<LoginPage />}/>
             <Route path="/nouvelle" element={<RequireAuth>

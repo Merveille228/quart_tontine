@@ -75,6 +75,7 @@ Prérequis : Node.js 22 et un projet [Supabase](https://supabase.com).
 npm install
 cp .env.example .env.local
 npm test
+npm run test:responsive
 npm run dev
 ```
 
@@ -89,6 +90,7 @@ VITE_VAPID_PUBLIC_KEY=...
 La clé à utiliser est la clé **anon** (publique), prévue pour le navigateur. Ne jamais y mettre la clé `service_role`.
 
 Sans ces variables, l’accueil explique la configuration. En développement, `/exemple` montre un groupe fictif de 9 personnes, uniquement sur cet appareil.
+`npm run test:responsive` utilise Google Chrome/Chromium (`CHROME_BIN` permet de préciser son chemin) pour vérifier les écrans sur plusieurs largeurs, thèmes et tailles de texte.
 
 ## Mise en place de Supabase
 
@@ -99,6 +101,7 @@ Sans ces variables, l’accueil explique la configuration. En développement, `/
 5. Relancer `npm run dev`, puis créer le compte organisateur depuis l’app.
 
 Le script SQL crée les tables, active la sécurité par ligne (RLS), ajoute la fonction `join_tontine` et active le temps réel.
+Pour activer la suppression protégée des tontines, exécuter `supabase/migrations/003_delete_tontine.sql` dans SQL Editor après `001_init.sql` (et après `002_push.sql` si les notifications push sont installées).
 
 ## Déploiement sur Vercel
 

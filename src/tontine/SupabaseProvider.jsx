@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../auth';
-import { clearIdentity, clearSkipped, readCache, readIdentity, readSkipped, writeCache, writeIdentity, writeSkipped } from '../lib/cache';
+import { clearIdentity, clearSkipped, clearTontineLocalData, readCache, readIdentity, readSkipped, writeCache, writeIdentity, writeSkipped } from '../lib/cache';
 import { cleanName, errorMessage, sameName } from '../lib/errors';
 import { placedMembers } from '../lib/members';
+import { unsubscribeLocalPush } from '../lib/push-preferences';
 import { supabase } from '../lib/supabase';
 import { TontineContext } from './context';
 import { applyPaymentOverrides, applyPayoutOverrides, fetchBundle } from './supabase-data';
@@ -56,9 +57,20 @@ export function SupabaseTontineProvider({ slug, children }) {
         try {
             const fresh = await fetchBundle(slug);
             if (!fresh) {
+                let endpoints = [];
+                setNotice(null);
+                try {
+                    endpoints = clearTontineLocalData(slug, bundleRef.current?.tontine.id ?? cached?.tontine.id);
+                } catch (cause) {
+                    setNotice(errorMessage(cause));
+                }
                 setMissing(true);
                 setBundle(null);
+                bundleRef.current = null;
+                setIdentity(null);
+                setSkipped(false);
                 setError(null);
+                void unsubscribeLocalPush(endpoints).catch((cause) => setNotice(errorMessage(cause)));
             }
             else {
                 setBundle(fresh);
@@ -424,6 +436,21 @@ export function SupabaseTontineProvider({ slug, children }) {
                 setNotice('Réglages enregistrés.');
                 await reload();
                 return true;
+            },
+            async deleteTontine() {
+                if (!supabase || !current) throw new Error('Supabase n’est pas configuré.');
+                const { error: deleteError } = await supabase.rpc('delete_tontine', {
+                    p_tontine_id: current.tontine.id,
+                });
+                if (deleteError) throw deleteError;
+                let pushWarning = null;
+                try {
+                    const endpoints = clearTontineLocalData(slug, current.tontine.id);
+                    await unsubscribeLocalPush(endpoints);
+                } catch (cause) {
+                    pushWarning = errorMessage(cause);
+                }
+                return { pushWarning };
             },
             async setJoinOpen(open) {
                 if (!supabase || !current) throw new Error('Supabase n’est pas configuré.');

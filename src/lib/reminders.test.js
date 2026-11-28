@@ -78,4 +78,13 @@ describe('rappels push', () => {
     expect(await claimNotification(insert, row)).toBe(false);
     expect(inserts).toBe(1);
   });
+
+  it('ignore une suppression de tontine pendant la réservation du rappel', async () => {
+    expect(await claimNotification(async () => ({ error: { code: '23503' } }), {
+      tontine_id: tontine.id,
+      week_index: 2,
+      notification_type: 'wednesday',
+      member_id: members[0].id,
+    })).toBe(false);
+  });
 });

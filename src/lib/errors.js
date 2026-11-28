@@ -2,6 +2,7 @@ const KNOWN = [
     'Nom invalide (1 à 40 caractères).',
     'Les inscriptions sont fermées.',
     'Tontine introuvable.',
+    'Suppression refusée : vous devez être l’organisateur de cette tontine.',
     'Nombre maximum de membres atteint.',
 ];
 export function errorMessage(error) {

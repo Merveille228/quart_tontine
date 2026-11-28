@@ -55,12 +55,12 @@ export function Switch({
       <label
         htmlFor={id}
         className={cn(
-          'flex min-h-12 w-full items-center justify-between gap-3 text-left',
+          'flex min-h-12 w-full min-w-0 items-center justify-between gap-3 text-left',
           blocked ? 'cursor-not-allowed' : 'cursor-pointer',
         )}
       >
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">{label}</span>
+          <span className="kicker block text-ink">{label}</span>
           {description || (disabled && disabledReason) ? (
             <span className="mt-0.5 block text-sm text-muted">
               {description}
@@ -68,7 +68,7 @@ export function Switch({
             </span>
           ) : null}
         </span>
-        <span className="flex shrink-0 items-center gap-2">
+        <span className="flex flex-none items-center gap-2">
           <span className="text-xs font-semibold">{shown ? 'Activé' : 'Désactivé'}</span>
           <span className="relative block h-8 w-13 shrink-0">
             <input

@@ -140,6 +140,7 @@ export function reminderBody(tontine, weekIndex, type, config) {
 export async function claimNotification(insertLog, row) {
   const { error } = await insertLog(row);
   if (error?.code === '23505') return false;
+  if (error?.code === '23503') return false;
   if (error) throw error;
   return true;
 }

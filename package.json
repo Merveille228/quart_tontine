@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:responsive": "node scripts/check-responsive.mjs",
     "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {

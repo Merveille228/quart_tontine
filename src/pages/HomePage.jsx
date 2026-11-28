@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { Frame, LoadingColumn } from '../components/Shell';
 import { IconChevron } from '../components/Icons';
@@ -8,11 +8,21 @@ import { formatAmount } from '../lib/format';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 export function HomePage() {
     const { user, ready, signOut } = useAuth();
+    const location = useLocation();
+    const navigate = useNavigate();
     const [tontines, setTontines] = useState(null);
     const [error, setError] = useState(null);
+    const [toast, setToast] = useState(null);
+    const [toastWarning, setToastWarning] = useState(null);
     useEffect(() => {
         document.title = 'Cauris';
     }, []);
+    useEffect(() => {
+        if (!location.state?.toast) return;
+        setToast(location.state.toast);
+        setToastWarning(location.state.warning ?? null);
+        navigate('/', { replace: true, state: null });
+    }, [location, navigate]);
     useEffect(() => {
         if (!supabase || !user)
             return;
@@ -41,6 +51,16 @@ export function HomePage() {
     return (<Frame>
       {user ? (<>
           <h1 className="num text-[2.6rem] leading-none">Vos tontines</h1>
+          {toast ? (
+            <div className="mt-4 border border-good px-3 py-2 text-sm" role="status">
+              <p>{toast}</p>
+              {toastWarning ? <p className="mt-1 text-danger">Les notifications de cet appareil n’ont pas pu être désactivées : {toastWarning}</p> : null}
+              <Button variant="ghost" className="mt-1 min-h-10 px-2" onClick={() => {
+                  setToast(null);
+                  setToastWarning(null);
+              }}>Fermer</Button>
+            </div>
+          ) : null}
           <p className="mt-3 max-w-xs text-muted">Chaque groupe a son cahier, son montant et son calendrier.</p>
           <Link to="/nouvelle" className="mt-6 inline-flex min-h-12 items-center bg-ink px-4 font-semibold text-paper">
             Nouvelle tontine

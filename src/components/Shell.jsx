@@ -37,14 +37,14 @@ function TontineChrome() {
     if (model.loading && !model.tontine)
         return <LoadingColumn />;
     if (model.missing) {
-        return <StatusPage title="Introuvable" text="Ce lien ne correspond à aucune tontine."/>;
+        return <StatusPage title="Introuvable" text={model.notice ? `Cette tontine n'existe plus ou le lien est incorrect. ${model.notice}` : "Cette tontine n'existe plus ou le lien est incorrect."}/>;
     }
     if (!model.tontine) {
         return (<StatusPage title="Indisponible" text={model.error ?? 'Réessayez dans un instant.'} action={<Button onClick={() => void model.reload()}>Réessayer</Button>}/>);
     }
     const showGate = !model.selfMemberId && !model.skipped && (!model.isAdmin || model.identityPrompt);
     return (<ToneContext.Provider value={{ tone, setTone }}>
-      <div className={cn('surface mx-auto flex min-h-dvh max-w-lg flex-col', tone === 'good' ? 'bg-good-soft' : 'bg-paper')}>
+      <div className={cn('surface mx-auto flex min-h-dvh w-full min-w-0 max-w-[480px] flex-col', tone === 'good' ? 'bg-good-soft' : 'bg-paper')}>
         <a className="skip" href="#contenu">
           Aller au contenu
         </a>
@@ -68,7 +68,7 @@ function TontineChrome() {
         {model.notice && !showGate ? (<div className="px-4 pt-3">
             <Notice message={model.notice} onClose={model.clearNotice}/>
           </div>) : null}
-        <main id="contenu" className="flex-1 px-4 pt-6 pb-[calc(7rem+env(safe-area-inset-bottom))]">
+        <main id="contenu" className="w-full min-w-0 flex-1 px-4 pt-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
           <Outlet />
         </main>
         <BottomNav />
@@ -93,11 +93,10 @@ function BottomNav() {
     if (model.isAdmin)
         tabs.push({ to: `${model.path}/admin`, label: 'Admin', icon: IconAdmin });
     return (<nav className="pointer-events-none fixed inset-x-0 bottom-0 z-30" aria-label="Sections">
-      <div className={cn('pointer-events-auto mx-auto max-w-lg border-t border-line pb-[env(safe-area-inset-bottom)]', tone === 'good' ? 'bg-good-soft' : 'bg-paper')}>
+      <div className={cn('pointer-events-auto mx-auto w-full max-w-[480px] border-t border-line pb-[env(safe-area-inset-bottom)]', tone === 'good' ? 'bg-good-soft' : 'bg-paper')}>
         <div className="grid h-16" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-          {tabs.map((tab) => (<NavLink key={tab.to} to={tab.to} className={({ isActive }) => cn('relative flex min-h-16 flex-col items-center justify-center gap-1 whitespace-nowrap text-[0.72rem] leading-none', isActive ? 'font-semibold text-ink' : 'text-muted')}>
+          {tabs.map((tab) => (<NavLink key={tab.to} to={tab.to} className={({ isActive }) => cn('flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[0.72rem] leading-tight', isActive ? 'bg-desk font-bold text-ink' : 'text-muted')}>
               {({ isActive }) => (<>
-                  <span className={cn('absolute inset-x-3 top-0 h-0.5', isActive ? 'bg-stamp' : 'bg-transparent')}/>
                   <tab.icon />
                   {tab.label}
                 </>)}
@@ -128,7 +127,7 @@ function NameGate() {
         }
     }
     return (<div className="fixed inset-0 z-40 flex items-end justify-center bg-[#1b1714]/45">
-      <div role="dialog" aria-modal="true" aria-labelledby="join-title" className="w-full max-w-lg bg-paper px-4 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+      <div role="dialog" aria-modal="true" aria-labelledby="join-title" className="w-full max-w-[480px] bg-paper px-4 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
         <h2 id="join-title" className="num text-3xl leading-none">
           {mode === 'select' ? 'C’est qui ?' : 'Votre nom'}
         </h2>
@@ -169,7 +168,7 @@ function NameGate() {
     </div>);
 }
 export function LoadingColumn() {
-    return (<div className="mx-auto min-h-dvh max-w-lg bg-paper px-4 pt-16" role="status" aria-label="Chargement de la tontine">
+    return (<div className="mx-auto min-h-dvh w-full min-w-0 max-w-[480px] bg-paper px-4 pt-16" role="status" aria-label="Chargement de la tontine">
       <SkeletonBlock className="h-3 w-16"/>
       <SkeletonBlock className="mt-8 h-12 w-4/5"/>
       <SkeletonBlock className="mt-4 h-8 w-1/2"/>
@@ -178,20 +177,20 @@ export function LoadingColumn() {
     </div>);
 }
 export function StatusPage({ title, text, action }) {
-    return (<div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-paper px-4 pt-16">
+    return (<div className="mx-auto flex min-h-dvh w-full min-w-0 max-w-[480px] flex-col bg-paper px-4 pt-16">
       <p className="kicker">Cauris</p>
       <h1 className="num mt-4 text-4xl leading-none">{title}</h1>
       <p className="mt-4 text-muted">{text}</p>
       <div className="mt-6 flex gap-4">
         {action}
-        <Link to="/" className="inline-flex min-h-11 items-center font-semibold">
-          Accueil
+        <Link to="/" className="inline-flex min-h-12 items-center font-semibold">
+          Revenir à l'accueil
         </Link>
       </div>
     </div>);
 }
 export function Frame({ children }) {
-    return (<div className="mx-auto min-h-dvh max-w-lg bg-paper px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
+    return (<div className="mx-auto min-h-dvh w-full min-w-0 max-w-[480px] bg-paper px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
       <div className="mb-6 flex items-center justify-between">
         <Link to="/" className="kicker">
           Cauris

@@ -57,7 +57,8 @@ async function handleRequest(request) {
     .eq('slug', body.slug)
     .maybeSingle();
   if (tontineError) return response({ error: tontineError.message }, 500);
-  if (!tontine || tontine.admin_id !== userData.user.id) return response({ error: 'Forbidden' }, 403);
+  if (!tontine) return response({ sent: 0, reason: 'Tontine no longer exists' });
+  if (tontine.admin_id !== userData.user.id) return response({ error: 'Forbidden' }, 403);
   if (!tontine.push_enabled && body.event !== 'test') return response({ error: 'Push notifications are disabled' }, 409);
 
   configureWebPush();
