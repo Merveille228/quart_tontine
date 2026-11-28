@@ -65,17 +65,17 @@ export function LoginPage() {
         {info ? (<p role="status" className="mt-4 text-sm">
             {info}
           </p>) : null}
-        <Button type="submit" className="mt-5 w-full" disabled={pending}>
+        <Button type="submit" className="mt-5 w-full" loading={pending}>
           {pending ? 'Patientez…' : mode === 'in' ? 'Se connecter' : 'Créer le compte'}
         </Button>
       </form>
-      <button type="button" className="mt-4 min-h-11 text-sm font-semibold" onClick={() => {
+      <Button variant="ghost" className="mt-4" onClick={() => {
             setMode(mode === 'in' ? 'up' : 'in');
             setError(null);
             setInfo(null);
         }}>
         {mode === 'in' ? 'Créer un compte organisateur' : 'J’ai déjà un compte'}
-      </button>
+      </Button>
       <p className="mt-6">
         <Link to="/" className="text-sm font-semibold">
           Retour

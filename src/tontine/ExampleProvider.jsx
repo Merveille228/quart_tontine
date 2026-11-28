@@ -95,6 +95,9 @@ export function ExampleProvider({ children }) {
                     return { ...prev, payments };
                 });
             },
+            isPaymentPending() {
+                return false;
+            },
             togglePayout(weekIndex, done) {
                 setBundle((prev) => {
                     const payouts = prev.payouts.filter((payout) => payout.week_index !== weekIndex);
@@ -109,6 +112,9 @@ export function ExampleProvider({ children }) {
                     return { ...prev, payouts };
                 });
             },
+            isPayoutPending() {
+                return false;
+            },
             async saveSettings(settings) {
                 setBundle((prev) => ({
                     ...prev,
@@ -119,6 +125,22 @@ export function ExampleProvider({ children }) {
             },
             async setJoinOpen(open) {
                 setBundle((prev) => ({ ...prev, tontine: { ...prev.tontine, join_open: open } }));
+                return true;
+            },
+            async setPushEnabled(enabled) {
+                setBundle((prev) => ({ ...prev, tontine: { ...prev.tontine, push_enabled: enabled } }));
+                return true;
+            },
+            async saveReminderSettings(settings) {
+                setBundle((prev) => ({ ...prev, tontine: { ...prev.tontine, ...settings } }));
+                setNotice('Réglages des rappels enregistrés sur cet appareil.');
+                return true;
+            },
+            async sendReminderNow() {
+                setNotice('Exemple local : aucun rappel n’a été envoyé.');
+            },
+            async sendTestNotification() {
+                setNotice('Exemple local : aucune notification n’a été envoyée.');
             },
             async addMember(name) {
                 const cleaned = cleanName(name);

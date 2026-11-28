@@ -3,7 +3,7 @@ import { errorMessage } from '../lib/errors';
 import { clearPushPreference, readPushPreference, writePushPreference } from '../lib/push-preferences';
 import { supabase } from '../lib/supabase';
 import { useTontine } from '../tontine/context';
-import { Button } from './ui';
+import { Switch } from './Switch';
 
 const vapidPublicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
 
@@ -11,13 +11,20 @@ export function PushPrompt() {
     const model = useTontine();
     const [subscription, setSubscription] = useState(null);
     const [enabledForMember, setEnabledForMember] = useState(false);
-    const [busy, setBusy] = useState(false);
+    const [checking, setChecking] = useState(true);
     const [message, setMessage] = useState('');
+    const [permission, setPermission] = useState(() => (
+        getPushSupport().available ? Notification.permission : 'unsupported'
+    ));
     const support = getPushSupport();
 
     useEffect(() => {
         let active = true;
-        if (model.example || !support.available) return () => { active = false; };
+        if (model.example || !support.available) {
+            setChecking(false);
+            return () => { active = false; };
+        }
+        setChecking(true);
         navigator.serviceWorker.ready
             .then((registration) => registration.pushManager.getSubscription())
             .then(async (current) => {
@@ -42,125 +49,114 @@ export function PushPrompt() {
         })
             .catch((error) => {
             if (active) setMessage(errorMessage(error));
+        })
+            .finally(() => {
+            if (active) setChecking(false);
         });
         return () => { active = false; };
     }, [model.example, model.selfMemberId, model.tontine.slug, support.available]);
 
     if (model.example) return null;
-    if (!support.available) {
-        return (
-          <div className="mx-4 mt-3 border border-line px-3 py-2 text-sm" role="status">
-            <p>{support.message}</p>
-          </div>
-        );
-    }
 
     async function enable() {
         if (!model.selfMemberId) {
-            model.reopenJoin();
-            return;
+            throw new Error('Choisis ton nom dans l’onglet Membres avant d’activer les rappels.');
         }
         if (!supabase) {
-            setMessage('Supabase n’est pas configuré.');
-            return;
+            throw new Error('Supabase n’est pas configuré.');
         }
-        setBusy(true);
         setMessage('');
+        const nextPermission = await Notification.requestPermission();
+        setPermission(nextPermission);
+        if (nextPermission !== 'granted') {
+            throw new Error(nextPermission === 'denied'
+                ? permissionHelp()
+                : 'Autorise les notifications pour activer les rappels.');
+        }
+        const registration = await navigator.serviceWorker.ready;
+        const existing = await registration.pushManager.getSubscription();
+        const next = existing ?? await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: decodeVapidKey(vapidPublicKey),
+        });
+        const { error } = await supabase.rpc('register_push', {
+            p_slug: model.tontine.slug,
+            p_member_id: model.selfMemberId,
+            p_subscription: next.toJSON(),
+        });
+        if (error) {
+            if (!existing) await next.unsubscribe();
+            throw error;
+        }
         try {
-            const permission = await Notification.requestPermission();
-            if (permission !== 'granted') {
-                setMessage(permission === 'denied'
-                    ? permissionHelp()
-                    : 'Autorise les notifications pour activer les rappels.');
-                return;
-            }
-            const registration = await navigator.serviceWorker.ready;
-            const existing = await registration.pushManager.getSubscription();
-            const next = existing ?? await registration.pushManager.subscribe({
-                    userVisibleOnly: true,
-                    applicationServerKey: decodeVapidKey(vapidPublicKey),
-                });
-            const { error } = await supabase.rpc('register_push', {
+            writePushPreference(model.tontine.slug, model.selfMemberId, next.endpoint);
+        } catch (cause) {
+            const { data: canUnsubscribe, error: unregisterError } = await supabase.rpc('unregister_push', {
                 p_slug: model.tontine.slug,
                 p_member_id: model.selfMemberId,
-                p_subscription: next.toJSON(),
+                p_endpoint: next.endpoint,
             });
-            if (error) {
-                if (!existing) await next.unsubscribe();
-                throw error;
-            }
-            writePushPreference(model.tontine.slug, model.selfMemberId, next.endpoint);
-            setSubscription(next);
-            setEnabledForMember(true);
-            setMessage('Rappels activés sur cet appareil.');
-        } catch (error) {
-            setMessage(errorMessage(error));
-        } finally {
-            setBusy(false);
+            if (unregisterError) throw unregisterError;
+            if (canUnsubscribe) await next.unsubscribe();
+            throw cause;
         }
+        setSubscription(next);
+        setEnabledForMember(true);
+        setMessage('Rappels activés sur cet appareil.');
     }
 
     async function disable() {
-        setBusy(true);
         setMessage('');
-        try {
-            if (!supabase || !model.selfMemberId) throw new Error('Choisissez votre nom avant de désactiver les rappels.');
-            const registration = await navigator.serviceWorker.ready;
-            const current = subscription ?? await registration.pushManager.getSubscription();
-            const endpoint = current?.endpoint
-                ?? readPushPreference(model.tontine.slug, model.selfMemberId)?.endpoint;
-            if (!endpoint) {
-                setSubscription(null);
-                setEnabledForMember(false);
-                return;
-            }
-            const { data: canUnsubscribe, error } = await supabase.rpc('unregister_push', {
-                p_slug: model.tontine.slug,
-                p_member_id: model.selfMemberId,
-                p_endpoint: endpoint,
-            });
-            if (error) throw error;
-            clearPushPreference(model.tontine.slug, model.selfMemberId);
-            if (canUnsubscribe && current) {
-                const unsubscribed = await current.unsubscribe();
-                if (!unsubscribed) throw new Error('Le navigateur n’a pas désactivé la souscription.');
-            }
+        if (!supabase || !model.selfMemberId) {
+            throw new Error('Choisis ton nom avant de désactiver les rappels.');
+        }
+        const registration = await navigator.serviceWorker.ready;
+        const current = subscription ?? await registration.pushManager.getSubscription();
+        const endpoint = current?.endpoint
+            ?? readPushPreference(model.tontine.slug, model.selfMemberId)?.endpoint;
+        if (!endpoint) {
             setSubscription(null);
             setEnabledForMember(false);
-            setMessage('Rappels désactivés sur cet appareil.');
-        } catch (error) {
-            setMessage(errorMessage(error));
-        } finally {
-            setBusy(false);
+            return true;
         }
+        const { data: canUnsubscribe, error } = await supabase.rpc('unregister_push', {
+            p_slug: model.tontine.slug,
+            p_member_id: model.selfMemberId,
+            p_endpoint: endpoint,
+        });
+        if (error) throw error;
+        clearPushPreference(model.tontine.slug, model.selfMemberId);
+        if (canUnsubscribe && current) {
+            const unsubscribed = await current.unsubscribe();
+            if (!unsubscribed) throw new Error('Le navigateur n’a pas désactivé la souscription.');
+        }
+        setSubscription(null);
+        setEnabledForMember(false);
+        setMessage('Rappels désactivés sur cet appareil.');
+        return true;
     }
 
-    const permission = Notification.permission;
+    const disabledReason = !support.available
+        ? support.message
+        : !model.selfMemberId
+            ? 'Choisis ton nom dans l’onglet Membres.'
+            : permission === 'denied'
+                ? permissionHelp()
+                : !supabase
+                    ? 'Supabase n’est pas configuré.'
+                    : undefined;
     return (
       <div className="mx-4 mt-3 border border-line px-3 py-2 text-sm">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="font-semibold">
-              {enabledForMember ? 'Rappels activés sur cet appareil' : 'Activer les rappels'}
-            </p>
-            {!model.selfMemberId ? (
-              <p className="mt-1 text-muted">Choisis ton nom pour recevoir les notifications qui te concernent.</p>
-            ) : null}
-            {permission === 'denied' ? <p className="mt-1 text-muted">{permissionHelp()}</p> : null}
-            {message ? <p role="status" className="mt-1 text-muted">{message}</p> : null}
-          </div>
-          {!model.selfMemberId ? (
-            <Button className="shrink-0 px-3" onClick={model.reopenJoin}>Choisir mon nom</Button>
-          ) : enabledForMember ? (
-            <Button variant="quiet" className="shrink-0 px-3" disabled={busy} onClick={() => void disable()}>
-              Désactiver
-            </Button>
-          ) : permission !== 'denied' ? (
-            <Button className="shrink-0 px-3" disabled={busy} onClick={() => void enable()}>
-              {busy ? 'Activation…' : 'Activer'}
-            </Button>
-          ) : null}
-        </div>
+        <Switch
+          checked={enabledForMember}
+          label="Rappels sur cet appareil"
+          description="Reçois les alertes liées au membre choisi sur ce téléphone."
+          disabled={Boolean(disabledReason)}
+          disabledReason={disabledReason}
+          loading={checking}
+          onChange={(enabled) => enabled ? enable() : disable()}
+        />
+        {message ? <p role="status" className="mt-1 text-sm text-muted">{message}</p> : null}
       </div>
     );
 }

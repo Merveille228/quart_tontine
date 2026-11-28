@@ -41,6 +41,9 @@ describe('rappels push', () => {
     expect(getDueReminder(tontine, members, [], friday).type).toBe('friday');
     expect(getDueReminder(tontine, members, [], new Date('2026-11-25T08:00:00.000Z'))).toBeNull();
     expect(getDueReminder({ ...tontine, reminder_days: [5] }, members, [], wednesday)).toBeNull();
+    expect(getDueReminder({ ...tontine, reminder_days: [3] }, members, [], wednesday).type).toBe('wednesday');
+    expect(getDueReminder({ ...tontine, reminder_days: [1], reminder_hour: 9 }, members, [], new Date('2026-11-23T09:00:00.000Z')).type)
+      .toBe('monday');
   });
 
   it('ne rappelle que les membres placés dont le paiement manque', () => {

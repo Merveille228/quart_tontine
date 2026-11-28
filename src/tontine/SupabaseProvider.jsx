@@ -21,9 +21,13 @@ export function SupabaseTontineProvider({ slug, children }) {
     const [skipped, setSkipped] = useState(() => readSkipped(slug));
     const [payOverride, setPayOverride] = useState({});
     const [payoutOverride, setPayoutOverride] = useState({});
+    const [payPending, setPayPending] = useState({});
+    const [payoutPending, setPayoutPending] = useState({});
     const bundleRef = useRef(null);
     const payTokens = useRef({});
     const payoutTokens = useRef({});
+    const payLocks = useRef(new Set());
+    const payoutLocks = useRef(new Set());
     bundleRef.current = bundle;
     const selfName = identity?.name ?? null;
     const selfMemberId = identity?.memberId ?? null;
@@ -236,8 +240,11 @@ export function SupabaseTontineProvider({ slug, children }) {
                 if (!supabase || !current)
                     return;
                 const key = `${memberId}:${weekIndex}`;
+                if (payLocks.current.has(key)) return;
+                payLocks.current.add(key);
                 const token = (payTokens.current[key] ?? 0) + 1;
                 payTokens.current[key] = token;
+                setPayPending((prev) => ({ ...prev, [key]: true }));
                 setPayOverride((prev) => ({ ...prev, [key]: paid }));
                 const request = paid
                     ? supabase.from('payments').insert({ tontine_id: current.tontine.id, member_id: memberId, week_index: weekIndex })
@@ -259,13 +266,27 @@ export function SupabaseTontineProvider({ slug, children }) {
                         });
                         if (notificationError) setNotice(errorMessage(notificationError));
                     }
-                }).catch(fail);
+                }).catch(fail).finally(() => {
+                    if (payTokens.current[key] !== token) return;
+                    payLocks.current.delete(key);
+                    setPayPending((prev) => {
+                        const next = { ...prev };
+                        delete next[key];
+                        return next;
+                    });
+                });
+            },
+            isPaymentPending(memberId, weekIndex) {
+                return Boolean(payPending[`${memberId}:${weekIndex}`]);
             },
             togglePayout(weekIndex, done) {
                 if (!supabase || !current)
                     return;
+                if (payoutLocks.current.has(weekIndex)) return;
+                payoutLocks.current.add(weekIndex);
                 const token = (payoutTokens.current[weekIndex] ?? 0) + 1;
                 payoutTokens.current[weekIndex] = token;
+                setPayoutPending((prev) => ({ ...prev, [weekIndex]: true }));
                 setPayoutOverride((prev) => ({ ...prev, [weekIndex]: done }));
                 const request = done
                     ? supabase.from('payouts').insert({ tontine_id: current.tontine.id, week_index: weekIndex })
@@ -287,12 +308,23 @@ export function SupabaseTontineProvider({ slug, children }) {
                         });
                         if (notificationError) setNotice(errorMessage(notificationError));
                     }
-                }).catch(fail);
+                }).catch(fail).finally(() => {
+                    if (payoutTokens.current[weekIndex] !== token) return;
+                    payoutLocks.current.delete(weekIndex);
+                    setPayoutPending((prev) => {
+                        const next = { ...prev };
+                        delete next[weekIndex];
+                        return next;
+                    });
+                });
+            },
+            isPayoutPending(weekIndex) {
+                return Boolean(payoutPending[weekIndex]);
             },
             async saveReminderSettings(settings) {
                 if (!supabase || !current) return false;
                 const reminderDays = [...new Set(settings.reminder_days)].sort((a, b) => a - b);
-                if (reminderDays.some((day) => day !== 3 && day !== 5)
+                if (reminderDays.some((day) => !Number.isInteger(day) || day < 1 || day > 7)
                     || !Number.isInteger(settings.reminder_hour)
                     || settings.reminder_hour < 0
                     || settings.reminder_hour > 23) {
@@ -314,6 +346,28 @@ export function SupabaseTontineProvider({ slug, children }) {
                 setNotice('Réglages de rappel enregistrés.');
                 await reload();
                 return true;
+            },
+            async setPushEnabled(enabled) {
+                if (!supabase || !current) throw new Error('Supabase n’est pas configuré.');
+                const previous = current.tontine.push_enabled;
+                setBundle((prev) => (prev
+                    ? { ...prev, tontine: { ...prev.tontine, push_enabled: enabled } }
+                    : prev));
+                try {
+                    const { error: writeError } = await supabase
+                        .from('tontines')
+                        .update({ push_enabled: enabled })
+                        .eq('id', current.tontine.id);
+                    if (writeError) throw writeError;
+                    await reload();
+                    return true;
+                } catch (cause) {
+                    setBundle((prev) => (prev
+                        ? { ...prev, tontine: { ...prev.tontine, push_enabled: previous } }
+                        : prev));
+                    await reload();
+                    throw cause;
+                }
             },
             async sendReminderNow() {
                 if (!supabase || !current) return false;
@@ -372,13 +426,20 @@ export function SupabaseTontineProvider({ slug, children }) {
                 return true;
             },
             async setJoinOpen(open) {
-                if (!supabase || !current)
-                    return;
+                if (!supabase || !current) throw new Error('Supabase n’est pas configuré.');
+                const previous = current.tontine.join_open;
                 setBundle((prev) => (prev ? { ...prev, tontine: { ...prev.tontine, join_open: open } } : prev));
-                const { error: writeError } = await supabase.from('tontines').update({ join_open: open }).eq('id', current.tontine.id);
-                if (writeError) {
-                    fail(writeError);
+                try {
+                    const { error: writeError } = await supabase.from('tontines').update({ join_open: open }).eq('id', current.tontine.id);
+                    if (writeError) throw writeError;
                     await reload();
+                    return true;
+                } catch (cause) {
+                    setBundle((prev) => (prev
+                        ? { ...prev, tontine: { ...prev.tontine, join_open: previous } }
+                        : prev));
+                    await reload();
+                    throw cause;
                 }
             },
             async addMember(name) {
@@ -501,7 +562,9 @@ export function SupabaseTontineProvider({ slug, children }) {
         notice,
         offline,
         payOverride,
+        payPending,
         payoutOverride,
+        payoutPending,
         realtime,
         reload,
         identity,

@@ -28,6 +28,9 @@ export function errorMessage(error) {
     if (/invalid api key|jwt|apikey/i.test(message)) {
         return 'La configuration Supabase est refusée. Vérifiez l’URL et la clé anon.';
     }
+    if (error?.code === '42501' || /row-level security|permission denied/i.test(message)) {
+        return 'Modification refusée : reconnecte-toi avec le compte organisateur.';
+    }
     return 'L’opération a échoué. Réessayez dans un instant.';
 }
 export function cleanName(value) {

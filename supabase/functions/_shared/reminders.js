@@ -91,9 +91,10 @@ export function getDueReminder(tontine, members, payouts, now) {
   if (parts.hour !== Number(tontine.reminder_hour) || !tontine.reminder_days.includes(parts.weekday)) return null;
   const week = getCurrentReminderWeek(tontine, members, payouts, now);
   if (!week) return null;
+  const typeByDay = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   return {
     ...week,
-    type: parts.weekday === 3 ? 'wednesday' : 'friday',
+    type: typeByDay[parts.weekday % 7],
   };
 }
 

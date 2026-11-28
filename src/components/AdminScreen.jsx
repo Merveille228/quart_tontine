@@ -6,8 +6,10 @@ import { placedMembers, validateSettings, waitingMembers } from '../lib/members'
 import { getDeadline, getWeekWindow } from '../lib/weeks';
 import { useAuth } from '../auth';
 import { useTontine } from '../tontine/context';
-import { IconDown, IconUp } from './Icons';
-import { Button, Field, SelectInput, Switch, TextInput } from './ui';
+import { errorMessage } from '../lib/errors';
+import { IconBell, IconDown, IconSend, IconUp } from './Icons';
+import { Button, Field, SelectInput, TextInput } from './ui';
+import { Switch } from './Switch';
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
 function fromTontine(tontine) {
     return {
@@ -31,12 +33,19 @@ export function AdminScreen() {
     const [name, setName] = useState('');
     const [adding, setAdding] = useState(false);
     const [removeId, setRemoveId] = useState(null);
+    const [removeWaitingId, setRemoveWaitingId] = useState(null);
     const [resetArmed, setResetArmed] = useState(false);
     const [formError, setFormError] = useState(null);
+    const [reminderError, setReminderError] = useState(null);
     const [reminderForm, setReminderForm] = useState(() => reminderSettingsFrom(tontine));
     const [reminderDirty, setReminderDirty] = useState(false);
     const [reminderBusy, setReminderBusy] = useState(false);
+    const [notificationAction, setNotificationAction] = useState(null);
+    const [notificationsBusy, setNotificationsBusy] = useState(false);
     const signature = tontine ? JSON.stringify(fromTontine(tontine)) : '';
+    const settingsChanged = form
+        ? JSON.stringify({ ...form, amount: Number(amount) }) !== signature
+        : false;
     useEffect(() => {
         if (!tontine || dirty)
             return;
@@ -44,9 +53,8 @@ export function AdminScreen() {
         setForm(next);
         setAmount(String(next.amount));
     }, [dirty, signature, tontine]);
-    const reminderSignature = tontine
-        ? JSON.stringify([tontine.push_enabled, tontine.reminder_days, tontine.reminder_hour])
-        : '';
+    const reminderSignature = reminderSettingsSignature(reminderSettingsFrom(tontine));
+    const remindersChanged = reminderSettingsSignature(reminderForm) !== reminderSignature;
     useEffect(() => {
         if (!tontine || reminderDirty) return;
         setReminderForm(reminderSettingsFrom(tontine));
@@ -77,8 +85,10 @@ export function AdminScreen() {
     const placed = placedMembers(model.members);
     const waiting = waitingMembers(model.members);
     function edit(key, value) {
-        setDirty(true);
-        setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
+        if (!form) return;
+        const next = { ...form, [key]: value };
+        setForm(next);
+        setDirty(JSON.stringify({ ...next, amount: Number(amount) }) !== signature);
     }
     async function save(event) {
         event.preventDefault();
@@ -91,14 +101,19 @@ export function AdminScreen() {
         }
         setFormError(null);
         setSaving(true);
-        const ok = await model.saveSettings(parsed);
-        if (ok)
-            setDirty(false);
-        setSaving(false);
+        try {
+            const ok = await model.saveSettings(parsed);
+            if (ok) setDirty(false);
+        } catch (cause) {
+            setFormError(errorMessage(cause));
+        } finally {
+            setSaving(false);
+        }
     }
     function editReminder(key, value) {
-        setReminderDirty(true);
-        setReminderForm((prev) => ({ ...prev, [key]: value }));
+        const next = { ...reminderForm, [key]: value };
+        setReminderDirty(reminderSettingsSignature(next) !== reminderSignature);
+        setReminderForm(next);
     }
     function toggleReminderDay(day, checked) {
         const days = new Set(reminderForm.reminder_days);
@@ -106,35 +121,63 @@ export function AdminScreen() {
         else days.delete(day);
         editReminder('reminder_days', [...days].sort((a, b) => a - b));
     }
+    async function setNotificationsEnabled(enabled) {
+        setReminderForm((previous) => ({ ...previous, push_enabled: enabled }));
+        setNotificationsBusy(true);
+        try {
+            const saved = await model.setPushEnabled(enabled);
+            if (saved === false) throw new Error('Le réglage des notifications n’a pas été enregistré.');
+            return true;
+        } catch (cause) {
+            setReminderForm((previous) => ({ ...previous, push_enabled: !enabled }));
+            throw cause;
+        } finally {
+            setNotificationsBusy(false);
+        }
+    }
     async function saveReminders() {
+        setReminderError(null);
         setReminderBusy(true);
-        const saved = await model.saveReminderSettings(reminderForm);
-        if (saved) setReminderDirty(false);
-        setReminderBusy(false);
+        try {
+            const saved = await model.saveReminderSettings(reminderForm);
+            if (saved) setReminderDirty(false);
+            else setReminderError(model.notice ?? 'Les réglages n’ont pas été enregistrés.');
+        } catch (cause) {
+            setReminderError(errorMessage(cause));
+        } finally {
+            setReminderBusy(false);
+        }
     }
     async function sendReminderNow() {
-        setReminderBusy(true);
-        await model.sendReminderNow();
-        setReminderBusy(false);
+        setNotificationAction('reminder');
+        try {
+            await model.sendReminderNow();
+        } finally {
+            setNotificationAction(null);
+        }
     }
     async function sendTestNotification() {
-        setReminderBusy(true);
-        await model.sendTestNotification();
-        setReminderBusy(false);
+        setNotificationAction('test');
+        try {
+            await model.sendTestNotification();
+        } finally {
+            setNotificationAction(null);
+        }
     }
     return (<section>
       <h2 className="num text-4xl leading-none">Admin</h2>
       <p className="mt-3 text-sm text-muted">Les cotisations et la remise se cochent dans l’onglet Semaine.</p>
 
       <form className="mt-6" onSubmit={(event) => void save(event)}>
-        <h3 className="kicker">Réglages</h3>
+        <h3 className="text-xl font-semibold">Réglages</h3>
         <Field id="tontine-name" label="Nom">
           <TextInput id="tontine-name" value={form.name} maxLength={80} onChange={(event) => edit('name', event.target.value)}/>
         </Field>
         <Field id="amount" label="Montant par personne et par semaine">
           <TextInput id="amount" inputMode="numeric" value={amount} onChange={(event) => {
-            setDirty(true);
-            setAmount(event.target.value.replace(/\D/g, ''));
+            const next = event.target.value.replace(/\D/g, '');
+            setDirty(JSON.stringify({ ...form, amount: Number(next) }) !== signature);
+            setAmount(next);
         }}/>
         </Field>
         <Field id="currency" label="Devise">
@@ -175,30 +218,56 @@ export function AdminScreen() {
         {formError ? (<p role="alert" className="mt-3 text-sm text-danger">
             {formError}
           </p>) : null}
-        <Button type="submit" className="mt-5 w-full" disabled={saving}>
-          {saving ? 'Enregistrement…' : 'Enregistrer'}
+        <Button type="submit" className="mt-5 w-full" loading={saving} disabled={!settingsChanged}>
+          {saving ? 'Enregistrement…' : 'Enregistrer les réglages'}
         </Button>
+        {!settingsChanged && !saving ? <p className="mt-2 text-center text-sm text-muted">Aucun changement</p> : null}
       </form>
 
-      {!model.example ? (
         <section className="mt-10 border-t border-line pt-6">
-          <h3 className="kicker">Notifications</h3>
-          <p className="mt-2 text-sm text-muted">Les rappels ciblent les membres sans cotisation enregistrée, sur les appareils abonnés. Fuseau : Africa/Lome.</p>
+          <h3 className="text-xl font-semibold">Rappels</h3>
+          <p className="mt-2 text-sm text-muted">
+            {model.example
+              ? 'Exemple local : les réglages sont conservés sur cet appareil, aucune notification réelle n’est envoyée.'
+              : 'Les rappels ciblent les membres sans cotisation enregistrée, sur les appareils abonnés. Fuseau : Africa/Lome.'}
+          </p>
           <Switch
-            checked={reminderForm.push_enabled}
-            label={reminderForm.push_enabled ? 'Notifications activées' : 'Notifications désactivées'}
-            onChange={(enabled) => editReminder('push_enabled', enabled)}
+            checked={Boolean(tontine.push_enabled)}
+            label="Notifications de la tontine"
+            description="Active ou suspend les rappels pour tous les membres."
+            disabled={reminderBusy || Boolean(notificationAction)}
+            disabledReason={reminderBusy || notificationAction ? 'Attends la fin de l’autre action.' : undefined}
+            loading={notificationsBusy}
+            onChange={setNotificationsEnabled}
           />
           <fieldset className="mt-3">
             <legend className="kicker">Jours des rappels</legend>
-            <label className="flex min-h-11 items-center gap-3">
-              <input type="checkbox" checked={reminderForm.reminder_days.includes(3)} onChange={(event) => toggleReminderDay(3, event.target.checked)} />
-              Mercredi
-            </label>
-            <label className="flex min-h-11 items-center gap-3">
-              <input type="checkbox" checked={reminderForm.reminder_days.includes(5)} onChange={(event) => toggleReminderDay(5, event.target.checked)} />
-              Vendredi
-            </label>
+            <div className="mt-2 flex gap-2" role="group" aria-label="Jours des rappels">
+              {[
+                { day: 1, short: 'L', full: 'Lundi' },
+                { day: 2, short: 'M', full: 'Mardi' },
+                { day: 3, short: 'M', full: 'Mercredi' },
+                { day: 4, short: 'J', full: 'Jeudi' },
+                { day: 5, short: 'V', full: 'Vendredi' },
+                { day: 6, short: 'S', full: 'Samedi' },
+                { day: 7, short: 'D', full: 'Dimanche' },
+              ].map(({ day, short, full }) => {
+                const selected = reminderForm.reminder_days.includes(day);
+                return (
+                  <Button
+                    key={day}
+                    variant={selected ? 'primary' : 'secondary'}
+                    className="h-12 min-w-0 flex-1 rounded-full p-0"
+                    aria-label={full}
+                    aria-pressed={selected}
+                    disabled={reminderBusy || notificationsBusy || Boolean(notificationAction)}
+                    onClick={() => toggleReminderDay(day, !selected)}
+                  >
+                    {selected ? <><span>{short}</span><span aria-hidden="true" className="text-xs">✓</span></> : short}
+                  </Button>
+                );
+              })}
+            </div>
           </fieldset>
           <Field id="reminder-hour" label="Heure des rappels (Africa/Lome)">
             <SelectInput
@@ -211,28 +280,41 @@ export function AdminScreen() {
               ))}
             </SelectInput>
           </Field>
-          <Button className="mt-4 w-full" disabled={!reminderDirty || reminderBusy} onClick={() => void saveReminders()}>
-            {reminderBusy ? 'Enregistrement…' : 'Enregistrer les notifications'}
+          {reminderError ? (
+            <div className="mt-3 rounded-lg border border-danger px-3 py-2 text-sm text-danger" role="alert">
+              <p>{reminderError}</p>
+              <Button variant="ghost" className="mt-1 px-2 text-danger" disabled={reminderBusy} onClick={() => void saveReminders()}>
+                Réessayer
+              </Button>
+            </div>
+          ) : null}
+          <Button className="mt-4 w-full" loading={reminderBusy} disabled={!remindersChanged || notificationsBusy || Boolean(notificationAction)} onClick={() => void saveReminders()}>
+            {reminderBusy ? 'Enregistrement…' : 'Enregistrer les rappels'}
           </Button>
-          <Button variant="quiet" className="mt-2 w-full" disabled={!tontine.push_enabled || !reminderForm.push_enabled || reminderDirty || reminderBusy} onClick={() => void sendReminderNow()}>
-            Envoyer un rappel maintenant
+          {!remindersChanged && !reminderBusy ? <p className="mt-2 text-center text-sm text-muted">Aucun changement</p> : null}
+          <Button variant="secondary" className="mt-4 w-full" icon={<IconBell className="h-5 w-5"/>} loading={notificationAction === 'reminder'} disabled={!tontine.push_enabled || remindersChanged || reminderBusy || notificationsBusy || Boolean(notificationAction)} onClick={() => void sendReminderNow()}>
+            {notificationAction === 'reminder' ? 'Envoi du rappel…' : 'Envoyer un rappel maintenant'}
           </Button>
-          <Button variant="quiet" className="mt-1 w-full" disabled={reminderBusy} onClick={() => void sendTestNotification()}>
-            Notification de test
+          <Button variant="secondary" className="mt-2 w-full" icon={<IconSend className="h-5 w-5"/>} loading={notificationAction === 'test'} disabled={reminderBusy || notificationsBusy || Boolean(notificationAction)} onClick={() => void sendTestNotification()}>
+            {notificationAction === 'test' ? 'Envoi du test…' : 'Notification de test'}
           </Button>
           {!model.selfMemberId ? (
             <p className="mt-2 text-sm text-muted">Pour recevoir le test sur ce téléphone, choisis ton nom dans l’onglet Membres et active les rappels.</p>
           ) : null}
         </section>
-      ) : null}
 
-      <div className="mt-10">
-        <h3 className="kicker">Inscriptions</h3>
-        <Switch checked={tontine.join_open} label={tontine.join_open ? 'Ouvertes, via le lien' : 'Fermées'} onChange={(open) => void model.setJoinOpen(open)}/>
+      <div className="mt-10 border-t border-line pt-6">
+        <h3 className="text-xl font-semibold">Inscriptions</h3>
+        <Switch
+          checked={tontine.join_open}
+          label="Inscriptions ouvertes"
+          description="Autoriser les nouveaux membres à s’ajouter depuis le lien."
+          onChange={model.setJoinOpen}
+        />
       </div>
 
-      <div className="mt-10">
-        <h3 className="kicker">Membres</h3>
+      <div className="mt-10 border-t border-line pt-6">
+        <h3 className="text-xl font-semibold">Membres</h3>
         <form className="mt-3 flex gap-2" onSubmit={(event) => {
             event.preventDefault();
             setAdding(true);
@@ -245,7 +327,7 @@ export function AdminScreen() {
             Nom du membre
           </label>
           <TextInput id="new-member" value={name} maxLength={40} placeholder="Nom" onChange={(event) => setName(event.target.value)}/>
-          <Button type="submit" disabled={adding || name.trim().length === 0}>
+          <Button type="submit" loading={adding} disabled={name.trim().length === 0}>
             Ajouter
           </Button>
         </form>
@@ -255,23 +337,19 @@ export function AdminScreen() {
               <div className="flex items-center gap-2">
                 <span className="num w-8 text-xl">{String(index + 1).padStart(2, '0')}</span>
                 <span className="min-w-0 flex-1 truncate">{member.name}</span>
-                <button type="button" className="grid h-11 w-11 place-items-center disabled:opacity-30" aria-label={`Monter ${member.name}`} disabled={index === 0} onClick={() => void model.moveMember(member.id, -1)}>
-                  <IconUp />
-                </button>
-                <button type="button" className="grid h-11 w-11 place-items-center disabled:opacity-30" aria-label={`Descendre ${member.name}`} disabled={index === placed.length - 1} onClick={() => void model.moveMember(member.id, 1)}>
-                  <IconDown />
-                </button>
+                <Button variant="ghost" className="h-12 w-12 shrink-0 p-0" aria-label={`Monter ${member.name}`} disabled={index === 0} icon={<IconUp />} onClick={() => void model.moveMember(member.id, -1)}/>
+                <Button variant="ghost" className="h-12 w-12 shrink-0 p-0" aria-label={`Descendre ${member.name}`} disabled={index === placed.length - 1} icon={<IconDown />} onClick={() => void model.moveMember(member.id, 1)}/>
               </div>
-              {removeId === member.id ? (<div className="flex gap-2 pl-10">
-                  <Button variant="danger" className="px-0" onClick={() => void model.removeMember(member.id).then(() => setRemoveId(null))}>
+              {removeId === member.id ? (<div className="mt-2 flex gap-2 pl-10">
+                  <Button variant="danger" onClick={() => void model.removeMember(member.id).then(() => setRemoveId(null))}>
                     Confirmer le retrait
                   </Button>
-                  <Button variant="quiet" onClick={() => setRemoveId(null)}>
+                  <Button variant="ghost" onClick={() => setRemoveId(null)}>
                     Annuler
                   </Button>
-                </div>) : (<button type="button" className="min-h-11 pl-10 text-sm text-danger" onClick={() => setRemoveId(member.id)}>
+                </div>) : (<Button variant="danger" className="mt-2 ml-10" onClick={() => setRemoveId(member.id)}>
                   Retirer
-                </button>)}
+                </Button>)}
             </li>))}
         </ul>
 
@@ -280,21 +358,30 @@ export function AdminScreen() {
             <ul>
               {waiting.map((member) => (<li key={member.id} className="ledger-line py-3">
                   <p>{member.name}</p>
-                  <div className="mt-1 flex gap-2">
-                    <Button variant="quiet" className="px-0" onClick={() => void model.placeMember(member.id)}>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button variant="secondary" onClick={() => void model.placeMember(member.id)}>
                       Placer à la fin
                     </Button>
-                    <Button variant="danger" onClick={() => void model.removeMember(member.id)}>
-                      Retirer
-                    </Button>
+                    {removeWaitingId === member.id ? (
+                      <>
+                        <Button variant="danger" onClick={() => void model.removeMember(member.id).then(() => setRemoveWaitingId(null))}>
+                          Confirmer le retrait
+                        </Button>
+                        <Button variant="ghost" onClick={() => setRemoveWaitingId(null)}>Annuler</Button>
+                      </>
+                    ) : (
+                      <Button variant="danger" onClick={() => setRemoveWaitingId(member.id)}>
+                        Retirer
+                      </Button>
+                    )}
                   </div>
                 </li>))}
             </ul>
           </div>) : null}
       </div>
 
-      <div className="mt-12 mb-4">
-        <h3 className="kicker">Remise à zéro</h3>
+      <div className="mt-12 mb-8 border-t border-line pt-6">
+        <h3 className="text-xl font-semibold">Remise à zéro</h3>
         <p className="mt-2 text-sm text-muted">Efface les cotisations et les remises. L’ordre des membres reste en place.</p>
         {resetArmed ? (<div className="mt-3 flex flex-wrap gap-2">
             <Button variant="danger" onClick={() => {
@@ -302,13 +389,13 @@ export function AdminScreen() {
             }}>
               Confirmer l’effacement
             </Button>
-            <Button variant="quiet" onClick={() => setResetArmed(false)}>
+            <Button variant="ghost" onClick={() => setResetArmed(false)}>
               Annuler
             </Button>
-          </div>) : (<Button variant="danger" className="mt-3 px-0" onClick={() => setResetArmed(true)}>
+          </div>) : (<Button variant="danger" className="mt-3" onClick={() => setResetArmed(true)}>
             Remettre les cotisations à zéro
           </Button>)}
-        {model.example ? null : (<Button variant="quiet" className="mt-6 px-0" onClick={() => void signOut()}>
+        {model.example ? null : (        <Button variant="ghost" className="mt-6" onClick={() => void signOut()}>
             Se déconnecter
           </Button>)}
       </div>
@@ -321,4 +408,11 @@ function reminderSettingsFrom(tontine) {
         reminder_days: Array.isArray(tontine?.reminder_days) ? tontine.reminder_days.map(Number) : [3, 5],
         reminder_hour: Number.isInteger(Number(tontine?.reminder_hour)) ? Number(tontine?.reminder_hour) : 9,
     };
+}
+
+function reminderSettingsSignature(settings) {
+    return JSON.stringify({
+        ...settings,
+        reminder_days: [...settings.reminder_days].sort((a, b) => a - b),
+    });
 }

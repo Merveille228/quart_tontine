@@ -89,12 +89,8 @@ export function WeekScreen() {
           <p className="mt-1">{formatRange(week.start, week.end)}</p>
         </div>
         <div className="flex">
-          <button type="button" className="grid h-11 w-11 place-items-center disabled:opacity-30" aria-label="Semaine précédente" disabled={index === 0} onClick={() => go(index - 1)}>
-            <IconChevron direction="left"/>
-          </button>
-          <button type="button" className="grid h-11 w-11 place-items-center disabled:opacity-30" aria-label="Semaine suivante" disabled={index >= placed.length - 1} onClick={() => go(index + 1)}>
-            <IconChevron direction="right"/>
-          </button>
+          <Button variant="ghost" className="h-12 w-12 p-0" aria-label="Semaine précédente" disabled={index === 0} icon={<IconChevron direction="left"/>} onClick={() => go(index - 1)}/>
+          <Button variant="ghost" className="h-12 w-12 p-0" aria-label="Semaine suivante" disabled={index >= placed.length - 1} icon={<IconChevron direction="right"/>} onClick={() => go(index + 1)}/>
         </div>
       </div>
 
@@ -102,7 +98,7 @@ export function WeekScreen() {
       {phase === 'ended' && index === placed.length - 1 ? (<p className="mt-4 text-sm text-muted">Toutes les semaines sont passées.</p>) : null}
 
       <p className="kicker mt-8">Bénéficiaire</p>
-      <h3 className="num mt-2 text-[2.35rem] leading-[0.95] break-words">{beneficiary.name}</h3>
+      <h3 className="num mt-2 text-[2.35rem] leading-[0.95] wrap-break-word">{beneficiary.name}</h3>
 
       <p className="num mt-6 text-[1.75rem] leading-none">{formatAmount(tontine.amount * placed.length, tontine.currency)}</p>
       <p className="mt-1 text-sm text-muted">
@@ -135,9 +131,9 @@ export function WeekScreen() {
         </div>) : null}
 
       {model.isAdmin ? (<div className="mt-6">
-          {handed ? (<Button variant="quiet" className="px-0" onClick={() => model.togglePayout(index, false)}>
+          {handed ? (<Button variant="ghost" loading={model.isPayoutPending(index)} onClick={() => model.togglePayout(index, false)}>
               Annuler la remise
-            </Button>) : (<Button variant={complete ? 'stamp' : 'quiet'} className={complete ? undefined : 'px-0'} onClick={() => model.togglePayout(index, true)}>
+            </Button>) : (<Button variant={complete ? 'secondary' : 'ghost'} loading={model.isPayoutPending(index)} onClick={() => model.togglePayout(index, true)}>
               Marquer la remise
             </Button>)}
         </div>) : null}
@@ -162,9 +158,9 @@ export function WeekScreen() {
                 <span className="text-sm">{paid ? 'Payé' : 'En attente'}</span>
               </>);
             return (<li key={member.id} className="ledger-line">
-                {model.isAdmin ? (<button type="button" className="flex min-h-14 w-full items-center gap-3 py-2 text-left" aria-pressed={paid} onClick={() => model.togglePayment(member.id, index, !paid)}>
+                {model.isAdmin ? (<Button variant="ghost" className="min-h-14 w-full justify-start gap-3 rounded-none border-x-0 border-b-0 border-t-line px-0 py-2 text-left" aria-pressed={paid} loading={model.isPaymentPending(member.id, index)} onClick={() => model.togglePayment(member.id, index, !paid)}>
                     {content}
-                  </button>) : (<div className="flex min-h-14 items-center gap-3 py-2">{content}</div>)}
+                  </Button>) : (<div className="flex min-h-14 items-center gap-3 py-2">{content}</div>)}
               </li>);
         })}
         </ul>

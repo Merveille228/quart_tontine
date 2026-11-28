@@ -62,7 +62,7 @@ export function HomePage() {
                   </Link>
                 </li>))}
             </ul>)}
-          <Button variant="quiet" className="mt-8 px-0" onClick={() => void signOut()}>
+          <Button variant="ghost" className="mt-8" onClick={() => void signOut()}>
             Se déconnecter
           </Button>
         </>) : (<>

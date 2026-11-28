@@ -6,7 +6,8 @@ import { useTontine } from '../tontine/context';
 import { cn } from '../lib/cn';
 import { IconAdmin, IconCalendar, IconMembers, IconWeek } from './Icons';
 import { ToneContext, useSurfaceTone } from './shell-tone';
-import { Button, Notice, SkeletonBlock, Switch, TextInput, ThemeToggle } from './ui';
+import { Button, Notice, SkeletonBlock, TextInput } from './ui';
+import { Switch } from './Switch';
 import { PushPrompt } from './PushPrompt';
 export function RemoteShell() {
     const { slug = '' } = useParams();
@@ -50,7 +51,7 @@ function TontineChrome() {
         {model.offline ? (<p role="status" className="bg-ink px-4 py-2 text-sm text-paper">
             Hors ligne. Dernière version enregistrée sur cet appareil.
           </p>) : null}
-        <header className="flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <header className="px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
           <div className="min-w-0">
             <p className="kicker flex items-center gap-2">
               <Link to="/">Cauris</Link>
@@ -58,7 +59,6 @@ function TontineChrome() {
             </p>
             <h1 className="truncate text-base font-semibold">{model.tontine.name}</h1>
           </div>
-          <ThemeToggle />
         </header>
         {model.example ? (<div className="mx-4 mt-3 border border-line px-3 py-2">
             <p className="text-sm">Exemple local. Rien n’est envoyé.</p>
@@ -68,7 +68,7 @@ function TontineChrome() {
         {model.notice && !showGate ? (<div className="px-4 pt-3">
             <Notice message={model.notice} onClose={model.clearNotice}/>
           </div>) : null}
-        <main id="contenu" className="flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+        <main id="contenu" className="flex-1 px-4 pt-6 pb-[calc(7rem+env(safe-area-inset-bottom))]">
           <Outlet />
         </main>
         <BottomNav />
@@ -79,7 +79,7 @@ function TontineChrome() {
 function ConnectionDot() {
     const { offline, realtime } = useTontine();
     const label = offline || realtime === 'off' ? 'Hors ligne' : realtime === 'live' ? 'Connexion en direct' : 'Reconnexion';
-    const color = offline || realtime === 'off' ? 'bg-line' : realtime === 'live' ? 'bg-ink' : 'bg-stamp';
+    const color = offline || realtime === 'off' ? 'bg-line' : realtime === 'live' ? 'bg-ink' : 'border border-ink bg-transparent';
     return <span role="status" aria-label={label} title={label} className={cn('inline-block h-2 w-2', color)}/>;
 }
 function BottomNav() {
@@ -137,13 +137,13 @@ function NameGate() {
           <>
             <div className="mt-4 max-h-[45dvh] overflow-auto">
               {model.members.map((member) => (
-                <button key={member.id} type="button" className="ledger-line flex min-h-12 w-full items-center text-left" onClick={() => model.selectMember(member.id)}>
+                <Button key={member.id} variant="ghost" className="ledger-line w-full justify-start rounded-none px-0 text-left" onClick={() => model.selectMember(member.id)}>
                   {member.name}
-                </button>
+                </Button>
               ))}
             </div>
             {model.tontine.join_open ? (
-              <Button variant="quiet" className="mt-3 w-full" onClick={() => setMode('join')}>
+              <Button variant="ghost" className="mt-3 w-full" onClick={() => setMode('join')}>
                 Mon nom n’est pas dans la liste
               </Button>
             ) : null}
@@ -152,11 +152,11 @@ function NameGate() {
           <form className="mt-4" onSubmit={(event) => void submit(event)}>
             <label htmlFor="member-name" className="kicker block">Nom dans la tontine</label>
             <TextInput id="member-name" className="mt-2" autoFocus autoComplete="name" maxLength={40} value={name} onChange={(event) => setName(event.target.value)}/>
-            <Button type="submit" className="mt-4 w-full" disabled={pending || name.trim().length === 0}>
+            <Button type="submit" className="mt-4 w-full" loading={pending} disabled={name.trim().length === 0}>
               {pending ? 'Entrée…' : 'M’inscrire'}
             </Button>
             {model.members.length > 0 ? (
-              <Button variant="quiet" className="mt-1 w-full" onClick={() => setMode('select')}>Choisir un nom existant</Button>
+              <Button variant="ghost" className="mt-1 w-full" onClick={() => setMode('select')}>Choisir un nom existant</Button>
             ) : null}
           </form>
         )}
@@ -164,7 +164,7 @@ function NameGate() {
         {!model.tontine.join_open && model.members.length === 0 ? (
           <p className="mt-4 text-sm text-muted">Aucun membre n’est encore disponible. Demande à l’organisateur de t’ajouter.</p>
         ) : null}
-        <Button variant="quiet" className="mt-2 w-full" onClick={model.skipJoin}>Consulter sans m’identifier</Button>
+        <Button variant="ghost" className="mt-2 w-full" onClick={model.skipJoin}>Consulter sans m’identifier</Button>
       </div>
     </div>);
 }
@@ -196,7 +196,6 @@ export function Frame({ children }) {
         <Link to="/" className="kicker">
           Cauris
         </Link>
-        <ThemeToggle />
       </div>
       {children}
     </div>);

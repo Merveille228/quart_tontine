@@ -125,7 +125,7 @@ export function NewTontinePage() {
         {error ? (<p role="alert" className="mt-4 text-sm text-danger">
             {error}
           </p>) : null}
-        <Button type="submit" className="mt-5 w-full" disabled={pending}>
+        <Button type="submit" className="mt-5 w-full" loading={pending}>
           {pending ? 'Création…' : 'Créer la tontine'}
         </Button>
       </form>

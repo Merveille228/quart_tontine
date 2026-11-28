@@ -12,27 +12,30 @@
   --good-ink: #143d28;
   --good-soft: #e3f0e7;
   --danger: #8c2f2f;
+  --switch-off: #756e65;
   color-scheme: light;
 }
 
-[data-theme="dark"] {
-  --paper: #141210;
-  --desk: #0c0b0a;
-  --ink: #f3eee6;
-  --muted: #c4bbb0;
-  --line: #2e2925;
-  --stamp: #e3925c;
-  --stamp-ink: #1b1714;
-  --good: #8fcbab;
-  --good-ink: #d7f3e4;
-  --good-soft: #1a2c23;
-  --danger: #f0a8a0;
-  color-scheme: dark;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #141210;
+    --desk: #0c0b0a;
+    --ink: #f3eee6;
+    --muted: #c4bbb0;
+    --line: #2e2925;
+    --stamp: #e3925c;
+    --stamp-ink: #1b1714;
+    --good: #8fcbab;
+    --good-ink: #d7f3e4;
+    --good-soft: #1a2c23;
+    --danger: #f0a8a0;
+    --switch-off: #756e65;
+    color-scheme: dark;
+  }
 }
 
 @media (max-width: 520px) {
-  :root,
-  [data-theme="dark"] {
+  :root {
     --desk: var(--paper);
   }
 }
@@ -72,16 +75,57 @@ body {
   min-height: 100dvh;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
-}
-
 button {
   cursor: pointer;
+}
+
+.switch-track-off {
+  border-color: var(--switch-off);
+  background: var(--switch-off);
+  color: var(--paper);
+}
+
+.switch-track-on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.switch-thumb {
+  transition: transform 180ms ease;
+}
+
+.switch-thumb-on {
+  transform: translateX(20px);
+}
+
+.switch-control:focus-visible + .switch-track {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.switch-spinner,
+.button-spinner {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: control-spin 700ms linear infinite;
+}
+
+.switch-spinner {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-color: #756e65;
+  border-right-color: transparent;
+}
+
+@keyframes control-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 :focus {
@@ -89,7 +133,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--stamp);
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 
@@ -148,7 +192,10 @@ button {
   .tick[data-on="true"] .tick-box,
   .check-draw,
   .surface,
-  .bar-fill {
+  .bar-fill,
+  .switch-thumb,
+  .button-spinner,
+  .switch-spinner {
     animation: none;
     transition: none;
   }

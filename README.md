@@ -6,6 +6,8 @@ L’organisateur gère tout. Les autres membres ouvrent un simple lien, sans com
 
 > Lien de démonstration : _à compléter après le déploiement_
 
+Guide pas à pas : [GUIDE_UTILISATION.md](./GUIDE_UTILISATION.md).
+
 ## À quoi ça sert
 
 Dans une tontine, chacun cotise le même montant chaque semaine et une personne différente reçoit la cagnotte à chaque tour. Les questions reviennent toujours : *« C’est qui cette semaine ? », « Qui n’a pas encore payé ? », « J’ai déjà reçu ou pas ? »*
@@ -26,13 +28,13 @@ Tout est réglable : le montant, la devise, le nombre de membres, la date de dé
 - **Temps réel** : un changement de l’organisateur apparaît chez tout le monde, sans recharger.
 - **Installable** sur l’écran d’accueil, avec barre de navigation en bas comme une app native.
 - **Mode hors ligne** : les dernières données vues restent consultables, avec un bandeau d’information.
-- **Mode clair et sombre.**
+- **Thème automatique** selon les préférences clair/sombre de l’appareil.
 
 ## Notifications push
 
 Chaque membre choisit son nom sur le lien de la tontine, puis peut activer les rappels sur son appareil depuis le bandeau **Activer les rappels**. La permission du navigateur est demandée uniquement après ce clic. Pour changer le membre associé à cet appareil, utiliser **Changer de nom sur cet appareil** dans l’onglet Membres.
 
-L’organisateur active les notifications, choisit mercredi et/ou vendredi et l’heure dans l’onglet Admin. L’heure par défaut est 9 h, fuseau `Africa/Lome` (UTC+0). Seuls les membres placés qui n’ont pas cotisé reçoivent le rappel. Une remise confirmée notifie tous les appareils abonnés; une cotisation cochée confirme l’enregistrement au membre concerné. **Envoyer un rappel maintenant** cible les cotisations encore manquantes. **Notification de test** vérifie l’abonnement du membre sélectionné.
+L’organisateur active les notifications, choisit les jours (mercredi et vendredi par défaut) et l’heure dans l’onglet Admin. L’heure par défaut est 9 h, fuseau `Africa/Lome` (UTC+0). Seuls les membres placés qui n’ont pas cotisé reçoivent le rappel. Une remise confirmée notifie tous les appareils abonnés; une cotisation cochée confirme l’enregistrement au membre concerné. **Envoyer un rappel maintenant** cible les cotisations encore manquantes. **Notification de test** vérifie l’abonnement du membre sélectionné.
 
 Les notifications nécessitent que chaque membre les active sur chacun de ses appareils. Sur iPhone/iPad, iOS/iPadOS 16.4 ou plus récent et l’installation sur l’écran d’accueil sont nécessaires. Choisir un nom associe l’appareil à ce membre, mais ne constitue pas une authentification : toute personne ayant le lien secret peut choisir un nom de la liste.
 

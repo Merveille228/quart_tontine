@@ -3,7 +3,7 @@ import { placedMembers, waitingMembers } from '../lib/members';
 import { copyText, shareOrCopy } from '../lib/share';
 import { cn } from '../lib/cn';
 import { useTontine } from '../tontine/context';
-import { Button } from './ui';
+import { Button, TextInput } from './ui';
 export function MembersScreen() {
     const model = useTontine();
     const tontine = model.tontine;
@@ -40,8 +40,8 @@ export function MembersScreen() {
         <label htmlFor="invite" className="kicker mt-4 block">
           Lien d’invitation
         </label>
-        <input id="invite" readOnly value={url} onFocus={(event) => event.currentTarget.select()} className="mt-2 min-h-11 w-full border border-line bg-transparent px-3 text-base"/>
-        <Button variant="quiet" className="mt-1 px-0" onClick={() => void copy()}>
+        <TextInput id="invite" className="mt-2" readOnly value={url} onFocus={(event) => event.currentTarget.select()}/>
+        <Button variant="ghost" className="mt-1" onClick={() => void copy()}>
           Copier le lien
         </Button>
         {feedback ? (<p role="status" className="text-sm">
@@ -68,7 +68,7 @@ export function MembersScreen() {
           </ul>
         </div>) : null}
 
-      <Button variant="quiet" className="mt-6 px-0" onClick={model.reopenJoin}>
+      <Button variant="ghost" className="mt-6" onClick={model.reopenJoin}>
           {model.selfMemberId ? 'Changer de nom sur cet appareil' : 'Choisir mon nom'}
       </Button>
     </section>);

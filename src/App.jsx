@@ -6,11 +6,11 @@ import { CalendarScreen } from './components/CalendarScreen';
 import { MembersScreen } from './components/MembersScreen';
 import { ExampleShell, LoadingColumn, RemoteShell, StatusPage } from './components/Shell';
 import { WeekScreen } from './components/WeekScreen';
+import { UIShowcase } from './components/UIShowcase';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { NewTontinePage } from './pages/NewTontinePage';
 import { supabaseConfigured } from './lib/supabase';
-import { ThemeProvider } from './theme';
 import { useLocation } from 'react-router-dom';
 function RequireAuth({ children }) {
     const { user, ready } = useAuth();
@@ -24,10 +24,10 @@ function RequireAuth({ children }) {
     return children;
 }
 export function App() {
-    return (<ThemeProvider>
-      <AuthProvider>
+    return (<AuthProvider>
         <BrowserRouter>
           <Routes>
+            {import.meta.env.DEV ? <Route path="/ui" element={<UIShowcase/>}/> : null}
             <Route path="/" element={<HomePage />}/>
             <Route path="/connexion" element={<LoginPage />}/>
             <Route path="/nouvelle" element={<RequireAuth>
@@ -50,6 +50,5 @@ export function App() {
             <Route path="*" element={<StatusPage title="Page introuvable" text="Ce chemin ne mène nulle part."/>}/>
           </Routes>
         </BrowserRouter>
-      </AuthProvider>
-    </ThemeProvider>);
+      </AuthProvider>);
 }

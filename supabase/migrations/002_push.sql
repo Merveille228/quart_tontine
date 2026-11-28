@@ -10,7 +10,7 @@ alter table public.tontines
 
 alter table public.tontines
   add constraint tontines_reminder_days_check
-    check (reminder_days <@ array[3, 5]::smallint[]),
+    check (reminder_days <@ array[1, 2, 3, 4, 5, 6, 7]::smallint[]),
   add constraint tontines_reminder_hour_check
     check (reminder_hour between 0 and 23);
 
@@ -54,7 +54,10 @@ create table public.notification_log (
   tontine_id uuid not null references public.tontines (id) on delete cascade,
   week_index integer not null check (week_index >= 0),
   notification_type text not null check (
-    notification_type in ('wednesday', 'friday', 'manual_reminder', 'payout', 'payment')
+    notification_type in (
+      'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+      'manual_reminder', 'payout', 'payment'
+    )
   ),
   member_id uuid not null references public.members (id) on delete cascade,
   created_at timestamptz not null default now(),
